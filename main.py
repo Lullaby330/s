@@ -155,51 +155,14 @@ async def start_command(client: Client, message: Message):
 
     # Determine user status text
     if is_premium and premium_uses > 0:
-        status_text = f"""
-💎 PREMIUM USER
-You have {premium_uses} premium use(s) remaining!
-Enjoy unlimited album creation until your uses run out.
-"""
+        status_text = "\n💎 PREMIUM USER\nYou have " + str(premium_uses) + " premium use(s) remaining!\nEnjoy unlimited album creation until your uses run out."
     elif usage_count >= FREE_USER_LIMIT:
-        status_text = f"""
-⚠️ FREE LIMIT REACHED
-You've used all {FREE_USER_LIMIT} free accesses for today.
-Your free uses will reset tomorrow!
-
-Want more uses right now?
-Contact {support_user} to purchase premium access.
-"""
+        status_text = "\n⚠️ FREE LIMIT REACHED\nYou've used all " + str(FREE_USER_LIMIT) + " free accesses for today.\nYour free uses will reset tomorrow!\n\nWant more uses right now?\nContact " + support_user + " to purchase premium access."
     else:
         remaining = FREE_USER_LIMIT - usage_count
-        status_text = f"""
-🆓 FREE USER
-You have {remaining} free use(s) remaining out of {FREE_USER_LIMIT}.
-Your free uses reset every day!
+        status_text = "\n🆓 FREE USER\nYou have " + str(remaining) + " free use(s) remaining out of " + str(FREE_USER_LIMIT) + ".\nYour free uses reset every day!\n\nNeed more uses?\nContact " + support_user + " to purchase premium access."
 
-Need more uses?
-Contact {support_user} to purchase premium access.
-"""
-
-    welcome_text = f"""
-Hello {username}! 👋
-
-I'm an Album Creator Bot! 📸
-
-{status_text}
-
-📌 How to use:
-1. Forward photos and/or videos to me
-2. When ready, tap "✅ Done" button
-3. I'll group them into albums automatically!
-
-✨ Rules:
-• Free users get {FREE_USER_LIMIT} uses per day (resets daily)
-• Premium users can buy unlimited uses (1 to ∞)
-• Maximum 10 items per album (Telegram limit)
-• Contact {support_user} for premium access
-
-Send me your media now! 🚀
-"""
+    welcome_text = "Hello " + username + "! 👋\n\nI'm an Album Creator Bot! 📸\n" + status_text + "\n\n📌 How to use:\n1. Forward photos and/or videos to me\n2. When ready, tap \"✅ Done\" button\n3. I'll group them into albums automatically!\n\n✨ Rules:\n• Free users get " + str(FREE_USER_LIMIT) + " uses per day (resets daily)\n• Premium users can buy unlimited uses (1 to ∞)\n• Maximum 10 items per album (Telegram limit)\n• Contact " + support_user + " for premium access\n\nSend me your media now! 🚀"
 
     # Show admin keyboard if user is admin
     reply_markup = admin_keyboard if user_id in ADMIN_IDS else keyboard
@@ -211,27 +174,7 @@ async def help_command(client: Client, message: Message):
     """Help command handler"""
     support_user = await get_support_username()
 
-    help_text = f"""
-📖 Help - Album Creator Bot
-
-How it works:
-1. Forward photos and videos to this bot
-2. They get added to a queue
-3. Tap "✅ Done" to create albums
-4. Or tap "🗑️ Clear" to reset the queue
-
-Commands:
-/start - Start the bot
-/help - Show this help message
-/source - View source code information
-/status - Check your account status
-
-Rules:
-• Free users get {FREE_USER_LIMIT} uses per day (resets daily at midnight UTC)
-• Premium users can buy unlimited uses
-• Maximum 10 items per album (Telegram limit)
-• For premium access, contact {support_user}
-"""
+    help_text = "\n📖 Help - Album Creator Bot\n\nHow it works:\n1. Forward photos and videos to this bot\n2. They get added to a queue\n3. Tap \"✅ Done\" to create albums\n4. Or tap \"🗑️ Clear\" to reset the queue\n\nCommands:\n/start - Start the bot\n/help - Show this help message\n/source - View source code information\n/status - Check your account status\n\nRules:\n• Free users get " + str(FREE_USER_LIMIT) + " uses per day (resets daily at midnight UTC)\n• Premium users can buy unlimited uses\n• Maximum 10 items per album (Telegram limit)\n• For premium access, contact " + support_user + ""
 
     await message.reply_text(help_text)
 
@@ -239,26 +182,7 @@ Rules:
 @app.on_message(filters.command("source"))
 async def source_command(client: Client, message: Message):
     """Source command handler"""
-    source_text = """
-🔗 Source Code Information
-
-Original Concept: JavaScript/Node.js version
-Current Version: Python with Pyrogram
-
-Features:
-• Media queue management
-• Automatic album creation
-• Premium access control
-• Admin broadcast system
-• MongoDB user tracking
-• Daily free uses reset
-
-Built with:
-• Python 3.x
-• Pyrogram library
-• MongoDB (Motor)
-• Telegram Bot API
-"""
+    source_text = "\n🔗 Source Code Information\n\nOriginal Concept: JavaScript/Node.js version\nCurrent Version: Python with Pyrogram\n\nFeatures:\n• Media queue management\n• Automatic album creation\n• Premium access control\n• Admin broadcast system\n• MongoDB user tracking\n• Daily free uses reset\n\nBuilt with:\n• Python 3.x\n• Pyrogram library\n• MongoDB (Motor)\n• Telegram Bot API"
 
     await message.reply_text(source_text)
 
@@ -275,32 +199,13 @@ async def status_command(client: Client, message: Message):
     premium_uses = user.get("premium_uses_remaining", 0)
 
     if is_premium and premium_uses > 0:
-        status_text = f"""
-💎 Your Account Status:
-
-Type: PREMIUM
-Premium Uses Remaining: {premium_uses}
-Total Free Uses Used Today: {usage_count}/{FREE_USER_LIMIT}
-
-Note: Premium uses don't reset daily.
-"""
+        status_text = "\n💎 Your Account Status:\n\nType: PREMIUM\nPremium Uses Remaining: " + str(premium_uses) + "\nTotal Free Uses Used Today: " + str(usage_count) + "/" + str(FREE_USER_LIMIT) + "\n\nNote: Premium uses don't reset daily."
     else:
         remaining = FREE_USER_LIMIT - usage_count
-        status_text = f"""
-🆓 Your Account Status:
-
-Type: FREE
-Uses Remaining Today: {remaining}/{FREE_USER_LIMIT}
-Total Uses Used Today: {usage_count}
-
-Your free uses reset every day at midnight UTC.
-"""
+        status_text = "\n🆓 Your Account Status:\n\nType: FREE\nUses Remaining Today: " + str(remaining) + "/" + str(FREE_USER_LIMIT) + "\nTotal Uses Used Today: " + str(usage_count) + "\n\nYour free uses reset every day at midnight UTC."
 
         if usage_count >= FREE_USER_LIMIT:
-            status_text += f"""
-⚠️ You've used all free accesses for today!
-Contact {support_user} to purchase premium access for unlimited uses.
-"""
+            status_text += "\n\n⚠️ You've used all free accesses for today!\nContact " + support_user + " to purchase premium access for unlimited uses."
 
     await message.reply_text(status_text)
 
@@ -314,19 +219,8 @@ async def handle_photo(client: Client, message: Message):
     # Check access
     has_access, access_type = await check_user_access(user_id)
     if not has_access:
-        await message.reply_text(
-            f"❌ You've used all {FREE_USER_LIMIT} free accesses for today!
-
-"
-            f"Your free uses will reset tomorrow.
-
-"
-            f"Want more uses right now?
-"
-            f"Contact {support_user} to purchase premium access.
-"
-            f"Premium users get unlimited uses!"
-        )
+        error_msg = "❌ You've used all " + str(FREE_USER_LIMIT) + " free accesses for today!\n\nYour free uses will reset tomorrow.\n\nWant more uses right now?\nContact " + support_user + " to purchase premium access.\nPremium users get unlimited uses!"
+        await message.reply_text(error_msg)
         return
 
     # Initialize queue if doesn't exist
@@ -345,14 +239,8 @@ async def handle_photo(client: Client, message: Message):
     await increment_usage(user_id)
 
     queue_length = len(user_media_queues[user_id])
-    await message.reply_text(
-        f"📸 Photo added to queue!
-"
-        f"Total items: {queue_length}
-
-"
-        f"Send more photos/videos or tap ✅ Done when finished."
-    )
+    success_msg = "📸 Photo added to queue!\nTotal items: " + str(queue_length) + "\n\nSend more photos/videos or tap ✅ Done when finished."
+    await message.reply_text(success_msg)
 
 
 @app.on_message(filters.video & filters.private)
@@ -364,19 +252,8 @@ async def handle_video(client: Client, message: Message):
     # Check access
     has_access, access_type = await check_user_access(user_id)
     if not has_access:
-        await message.reply_text(
-            f"❌ You've used all {FREE_USER_LIMIT} free accesses for today!
-
-"
-            f"Your free uses will reset tomorrow.
-
-"
-            f"Want more uses right now?
-"
-            f"Contact {support_user} to purchase premium access.
-"
-            f"Premium users get unlimited uses!"
-        )
+        error_msg = "❌ You've used all " + str(FREE_USER_LIMIT) + " free accesses for today!\n\nYour free uses will reset tomorrow.\n\nWant more uses right now?\nContact " + support_user + " to purchase premium access.\nPremium users get unlimited uses!"
+        await message.reply_text(error_msg)
         return
 
     # Initialize queue if doesn't exist
@@ -393,14 +270,8 @@ async def handle_video(client: Client, message: Message):
     await increment_usage(user_id)
 
     queue_length = len(user_media_queues[user_id])
-    await message.reply_text(
-        f"🎥 Video added to queue!
-"
-        f"Total items: {queue_length}
-
-"
-        f"Send more photos/videos or tap ✅ Done when finished."
-    )
+    success_msg = "🎥 Video added to queue!\nTotal items: " + str(queue_length) + "\n\nSend more photos/videos or tap ✅ Done when finished."
+    await message.reply_text(success_msg)
 
 
 @app.on_message(filters.text & filters.private & filters.regex("^✅ Done$"))
@@ -410,10 +281,7 @@ async def done_button_handler(client: Client, message: Message):
 
     if user_id not in user_media_queues or len(user_media_queues[user_id]) < 1:
         await message.reply_text(
-            "❌ No media items in queue!
-
-"
-            "Forward some photos or videos first."
+            "❌ No media items in queue!\n\nForward some photos or videos first."
         )
         return
 
@@ -424,7 +292,7 @@ async def done_button_handler(client: Client, message: Message):
 
     try:
         status_msg = await message.reply_text(
-            f"⏳ Creating album with {total_items} item(s)..."
+            "⏳ Creating album with " + str(total_items) + " item(s)..."
         )
 
         max_per_group = 10
@@ -457,17 +325,12 @@ async def done_button_handler(client: Client, message: Message):
         await status_msg.delete()
 
         await message.reply_text(
-            f"✅ Album created successfully!
-"
-            f"Total items: {total_items}"
+            "✅ Album created successfully!\nTotal items: " + str(total_items)
         )
 
     except Exception as e:
         await message.reply_text(
-            f"❌ Error creating album: {str(e)}
-
-"
-            "Please try again in a minute or contact support."
+            "❌ Error creating album: " + str(e) + "\n\nPlease try again in a minute or contact support."
         )
 
 
@@ -480,10 +343,7 @@ async def clear_button_handler(client: Client, message: Message):
         user_media_queues[user_id] = []
 
     await message.reply_text(
-        "🗑️ Queue cleared!
-
-"
-        "Send new photos or videos to create a new album."
+        "🗑️ Queue cleared!\n\nSend new photos or videos to create a new album."
     )
 
 
@@ -493,21 +353,7 @@ async def clear_button_handler(client: Client, message: Message):
 async def add_premium_prompt(client: Client, message: Message):
     """Prompt admin for user ID and number of uses"""
     await message.reply_text(
-        "Please send the user ID and number of uses in format:
-"
-        "<user_id> <number_of_uses>
-
-"
-        "Examples:
-"
-        "123456789 50
-"
-        "987654321 100
-"
-        "555555555 999999
-
-"
-        "Number of uses: 1 to unlimited (max 999999)"
+        "Please send the user ID and number of uses in format:\n<user_id> <number_of_uses>\n\nExamples:\n123456789 50\n987654321 100\n555555555 999999\n\nNumber of uses: 1 to unlimited (max 999999)"
     )
 
 
@@ -521,15 +367,7 @@ async def add_premium_user(client: Client, message: Message):
     # Validate uses (1 to 999999 for unlimited)
     if uses < 1 or uses > 999999:
         await message.reply_text(
-            f"❌ Invalid number of uses!
-
-"
-            f"Please provide a number between 1 and 999999.
-"
-            f"You entered: {uses}
-
-"
-            f"Tip: Use 999999 for unlimited access!"
+            "❌ Invalid number of uses!\n\nPlease provide a number between 1 and 999999.\nYou entered: " + str(uses) + "\n\nTip: Use 999999 for unlimited access!"
         )
         return
 
@@ -554,14 +392,7 @@ async def add_premium_user(client: Client, message: Message):
     uses_display = "UNLIMITED" if uses >= 999999 else str(uses)
 
     await message.reply_text(
-        f"✅ Premium access granted!
-
-"
-        f"User ID: {user_id}
-"
-        f"Premium Uses Added: {uses_display}
-"
-        f"The user can now use the bot {uses_display} time(s)."
+        "✅ Premium access granted!\n\nUser ID: " + str(user_id) + "\nPremium Uses Added: " + uses_display + "\nThe user can now use the bot " + uses_display + " time(s)."
     )
 
 
@@ -569,9 +400,7 @@ async def add_premium_user(client: Client, message: Message):
 async def broadcast_prompt(client: Client, message: Message):
     """Prompt admin for broadcast message"""
     await message.reply_text(
-        "Send me the broadcast message you want to send to all users.
-"
-        "This will be sent to all users who have started the bot."
+        "Send me the broadcast message you want to send to all users.\nThis will be sent to all users who have started the bot."
     )
 
 
@@ -604,12 +433,7 @@ async def execute_broadcast(client: Client, message: Message):
         await asyncio.sleep(0.1)  # Rate limiting
 
     await status_msg.edit_text(
-        f"✅ Broadcast completed!
-
-"
-        f"Successfully sent: {success_count}
-"
-        f"Failed: {fail_count}"
+        "✅ Broadcast completed!\n\nSuccessfully sent: " + str(success_count) + "\nFailed: " + str(fail_count)
     )
 
 
@@ -621,18 +445,7 @@ async def show_stats(client: Client, message: Message):
     free_users = total_users - premium_users
     support_user = await get_support_username()
 
-    stats_text = f"""
-📊 Bot Statistics:
-
-Total Users: {total_users}
-Premium Users: {premium_users}
-Free Users: {free_users}
-
-Free Limit: {FREE_USER_LIMIT} uses per day (resets daily)
-Support Username: {support_user}
-
-To change support username, use ⚙️ Settings button.
-"""
+    stats_text = "\n📊 Bot Statistics:\n\nTotal Users: " + str(total_users) + "\nPremium Users: " + str(premium_users) + "\nFree Users: " + str(free_users) + "\n\nFree Limit: " + str(FREE_USER_LIMIT) + " uses per day (resets daily)\nSupport Username: " + support_user + "\n\nTo change support username, use ⚙️ Settings button."
 
     await message.reply_text(stats_text)
 
@@ -642,17 +455,7 @@ async def settings_menu(client: Client, message: Message):
     """Show settings menu"""
     support_user = await get_support_username()
 
-    settings_text = f"""
-⚙️ Bot Settings:
-
-Current Support Username: {support_user}
-
-To change the support username, send:
-/change_support @new_username
-
-Example:
-/change_support @myadmin
-"""
+    settings_text = "\n⚙️ Bot Settings:\n\nCurrent Support Username: " + support_user + "\n\nTo change the support username, send:\n/change_support @new_username\n\nExample:\n/change_support @myadmin"
 
     await message.reply_text(settings_text)
 
@@ -665,12 +468,7 @@ async def change_support_username(client: Client, message: Message):
     # Validate username format
     if not new_username.startswith("@"):
         await message.reply_text(
-            "❌ Invalid username format!
-
-"
-            "Username must start with @
-"
-            "Example: /change_support @myadmin"
+            "❌ Invalid username format!\n\nUsername must start with @\nExample: /change_support @myadmin"
         )
         return
 
@@ -682,13 +480,7 @@ async def change_support_username(client: Client, message: Message):
     )
 
     await message.reply_text(
-        f"✅ Support username updated!
-
-"
-        f"Old username has been replaced with: {new_username}
-
-"
-        f"All users will now see {new_username} when they need premium access."
+        "✅ Support username updated!\n\nOld username has been replaced with: " + new_username + "\n\nAll users will now see " + new_username + " when they need premium access."
     )
 
 
