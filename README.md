@@ -1,6 +1,6 @@
 # Album Creator Bot - Enhanced Version
 
-A Telegram bot that combines images and videos into beautiful albums (media groups) with premium access control, admin features, and broadcast system.
+A Telegram bot that combines images and videos into beautiful albums (media groups) with usage-based access control, admin features, and broadcast system.
 
 ## Features
 
@@ -13,39 +13,41 @@ A Telegram bot that combines images and videos into beautiful albums (media grou
 - ⚡ Fast and reliable
 
 ### New Features
-- 💎 **Premium Access Control**: Admin can grant premium access with unlimited uses (up to 999,999)
-- 🆓 **Free User Limit**: Free users get 10 uses per day (resets daily at midnight UTC)
+- 💰 **Usage-Based Access**: Everyone gets 100 free uses per day (resets daily)
+- 🛒 **Buy Extra Uses**: Users can purchase extra uses from admin (no premium concept)
 - 👨‍💼 **Admin Panel**: Dedicated commands for admins to manage users
 - 📢 **Broadcast System**: Send messages to all users
-- 🗄️ **MongoDB Integration**: Track users, usage counts, and premium status
+- 🗄️ **MongoDB Integration**: Track users, usage counts, and extra uses
 - 📊 **Statistics**: View bot usage statistics
-- 📱 **Dynamic Start Message**: Shows user's premium/free status and remaining uses
+- 📱 **Dynamic Start Message**: Shows user's remaining uses and how to buy more
 - ⚙️ **Settings Management**: Admins can change support username dynamically
 - 🔄 **Daily Reset**: Free user limit resets every day automatically
+- 💵 **/donate Command**: Shows users how to buy more uses
 
 ## How It Works
 
 ### For Users
 1. Start the bot with `/start`
 2. The bot shows your current status:
-   - **FREE USER**: Shows how many free uses you have remaining today (out of 10)
-   - **PREMIUM USER**: Shows how many premium uses you have remaining
-   - **LIMIT REACHED**: Tells you your free uses reset tomorrow, or contact admin for premium access
+   - **Has Uses Remaining**: Shows how many uses you have left today
+   - **Limit Reached**: Tells you your uses reset tomorrow, or contact admin for more
 3. Forward photos and/or videos to the bot
 4. Each item gets added to a queue
 5. Tap "✅ Done" to create albums
 6. Or tap "🗑️ Clear" to reset the queue
 
-**Free Users**: Get 10 uses per day. Uses reset daily at midnight UTC. After using all 10, contact admin for premium access.
+**Everyone**: Gets 100 uses per day. Uses reset daily at midnight UTC. After using all 100, contact admin for more uses.
 
-**Premium Users**: Have unlimited uses (or specific number set by admin) until exhausted. Premium uses don't reset daily.
+**Extra Uses**: Users can buy unlimited extra uses from admin. These don't expire and stay until used.
 
 ### For Admins
-Admins have access to special buttons:
-- **👤 Add Premium User**: Grant premium access with unlimited uses (1 to 999,999)
+Admins have access to special buttons (including Done and Clear):
+- **👤 Add Uses**: Grant extra uses to any user
 - **📢 Broadcast**: Send messages to all users
 - **📊 Stats**: View bot statistics
 - **⚙️ Settings**: Change support username
+- **✅ Done**: Create albums (same as regular users)
+- **🗑️ Clear**: Clear queue (same as regular users)
 
 ## Installation
 
@@ -85,7 +87,7 @@ ADMIN_IDS = [123456789, 987654321]  # Admin user IDs
 SUPPORT_USERNAME = "@fybadmins"
 
 # Free User Limit (resets daily)
-FREE_USER_LIMIT = 10
+FREE_USER_LIMIT = 100
 ```
 
 4. Run the bot:
@@ -102,56 +104,53 @@ python main.py
 - `/help` - Show help message with rules
 - `/source` - View source code information
 - `/status` - Check your account status and remaining uses
+- `/donate` - Learn how to buy more uses
 
 ### Admin Commands (Buttons)
-- **👤 Add Premium User** - Grant premium access with unlimited uses
+- **👤 Add Uses** - Grant extra uses to any user
 - **📢 Broadcast** - Send message to all users
 - **📊 Stats** - View bot statistics
 - **⚙️ Settings** - Change support username
+- **✅ Done** - Create albums (same as users)
+- **🗑️ Clear** - Clear queue (same as users)
 
-## Premium Access Format
+## Adding Extra Uses
 
-When adding premium access, use this format:
+When adding extra uses, use this format:
 ```
 <user_id> <number_of_uses>
 ```
 
 Examples:
-- `123456789 50` - 50 uses
-- `987654321 100` - 100 uses
-- `555555555 999999` - Unlimited access (maximum)
+- `123456789 50` - Adds 50 extra uses
+- `987654321 100` - Adds 100 extra uses
+- `555555555 999` - Adds 999 extra uses
 
-**Number of uses must be between 1 and 999,999.** Use 999999 for unlimited access!
+**Any positive number works!** Extra uses are added on top of the daily free limit and don't expire.
 
 ## User Status Messages
 
 The bot now shows different messages based on user status:
 
-### Free User (with remaining uses)
+### Has Uses Remaining
 ```
-🆓 FREE USER
-You have X free use(s) remaining out of 10.
-Your free uses reset every day!
+✅ You have X use(s) remaining today.
+Free limit: 100 uses per day (resets daily)
+Extra uses: X
 
 Need more uses?
-Contact @fybadmins to purchase premium access.
+Contact @fybadmins or use /donate
 ```
 
-### Premium User
+### Limit Reached
 ```
-💎 PREMIUM USER
-You have X premium use(s) remaining!
-Enjoy unlimited album creation until your uses run out.
-```
-
-### Free Limit Reached
-```
-⚠️ FREE LIMIT REACHED
-You've used all 10 free accesses for today.
+⚠️ USE LIMIT REACHED
+You've used all your accesses for today.
 Your free uses will reset tomorrow!
 
 Want more uses right now?
-Contact @fybadmins to purchase premium access.
+Contact @fybadmins to purchase more uses.
+Use /donate to see how!
 ```
 
 ## Rules Displayed to Users
@@ -159,10 +158,27 @@ Contact @fybadmins to purchase premium access.
 On `/start`, users see:
 ```
 ✨ Rules:
-• Free users get 10 uses per day (resets daily)
-• Premium users can buy unlimited uses (1 to ∞)
+• Everyone gets 100 free uses per day (resets daily)
+• Buy extra uses from admin to get more
 • Maximum 10 items per album (Telegram limit)
-• Contact @fybadmins for premium access
+• Contact @fybadmins for more uses (/donate)
+```
+
+## /donate Command
+
+Users can use `/donate` to learn how to buy more uses:
+```
+💰 How to Buy More Uses:
+
+To purchase additional uses beyond your daily free limit:
+
+1. Contact @fybadmins
+2. Tell them how many uses you need
+3. They will add uses to your account
+
+The admin can add any number of extra uses to your account!
+
+Extra uses don't expire and stay with your account until used.
 ```
 
 ## Admin Settings Feature
@@ -173,13 +189,13 @@ Admins can change the support username dynamically:
 2. Send command: `/change_support @new_username`
 3. Example: `/change_support @myadmin`
 
-This updates the username shown to all users when they need premium access.
+This updates the username shown to all users when they need more uses.
 
 ## Daily Reset System
 
 - Free user limit resets automatically every day at midnight UTC
 - Each user's counter is tracked individually
-- Premium uses do NOT reset daily (they're permanent until exhausted)
+- Extra uses do NOT reset daily (they're permanent until exhausted)
 - Users are notified that their free uses reset tomorrow when they hit the limit
 
 ## Configuration
@@ -189,13 +205,13 @@ All configuration is done in `config.py`:
 - MongoDB connection string
 - Admin user IDs
 - Support username (default, can be changed by admin)
-- Free user limit (10 per day)
+- Free user limit (100 per day)
 
 The bot uses MongoDB for persistent storage of:
 - User IDs
 - Usage counts (for free users, reset daily)
 - Last reset date (for daily reset tracking)
-- Premium status and remaining uses
+- Extra uses (purchased, don't expire)
 - Broadcast history
 - Settings (support username)
 
@@ -204,8 +220,8 @@ The bot uses MongoDB for persistent storage of:
 - Maximum 10 media items per album (Telegram API limitation)
 - Albums with more than 10 items will be split into multiple albums
 - Only works in private chats (not group chats)
-- Free users limited to 10 uses per day (resets daily)
-- Premium uses range from 1 to 999,999 (use 999999 for unlimited)
+- Free users limited to 100 uses per day (resets daily)
+- Extra uses can be any positive number (don't expire)
 
 ## Technical Details
 
@@ -215,9 +231,10 @@ The bot uses MongoDB for persistent storage of:
 - Motor for async MongoDB operations
 - Supports both photos and videos
 - Automatic media grouping
-- Usage-based premium system (not time-based)
+- Usage-based access system (simple and fair)
 - Daily automatic reset for free users
 - Dynamic settings management
+- No complex premium tiers - just uses!
 
 ## Support
 
