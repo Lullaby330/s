@@ -72,29 +72,31 @@ async def init_user(user_id):
     """Initialize or fetch user from database"""
     user = await users_collection.find_one({"user_id": user_id})
     if not user:
+        # Use datetime.datetime instead of datetime.date for MongoDB compatibility
+        today_str = datetime.utcnow().strftime("%Y-%m-%d")
         user_data = {
             "user_id": user_id,
             "usage_count": 0,
             "is_premium": False,
             "premium_uses_remaining": 0,
-            "last_reset_date": datetime.utcnow().date(),
+            "last_reset_date": today_str,
             "joined_at": datetime.utcnow()
         }
         await users_collection.insert_one(user_data)
         return user_data
 
     # Check if we need to reset daily usage count
-    today = datetime.utcnow().date()
+    today_str = datetime.utcnow().strftime("%Y-%m-%d")
     last_reset = user.get("last_reset_date")
 
-    if last_reset != today:
+    if last_reset != today_str:
         # Reset daily usage count
         await users_collection.update_one(
             {"user_id": user_id},
-            {"$set": {"usage_count": 0, "last_reset_date": today}}
+            {"$set": {"usage_count": 0, "last_reset_date": today_str}}
         )
         user["usage_count"] = 0
-        user["last_reset_date"] = today
+        user["last_reset_date"] = today_str
 
     return user
 
@@ -372,6 +374,7 @@ async def add_premium_user(client: Client, message: Message):
         return
 
     # Update user in database
+    today_str = datetime.utcnow().strftime("%Y-%m-%d")
     await users_collection.update_one(
         {"user_id": user_id},
         {
@@ -382,7 +385,7 @@ async def add_premium_user(client: Client, message: Message):
             "$setOnInsert": {
                 "user_id": user_id,
                 "usage_count": 0,
-                "last_reset_date": datetime.utcnow().date(),
+                "last_reset_date": today_str,
                 "joined_at": datetime.utcnow()
             }
         },
@@ -460,7 +463,7 @@ async def settings_menu(client: Client, message: Message):
     await message.reply_text(settings_text)
 
 
-@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex("^/change_support\s+@.+"))
+@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex("^/change_support\\s+@.+"))
 async def change_support_username(client: Client, message: Message):
     """Change support username"""
     new_username = message.text.split()[1]
