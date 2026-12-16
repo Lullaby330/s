@@ -14,8 +14,8 @@ MONGO_DB_URI = "mongodb+srv://username:password@cluster.mongodb.net/album_bot"  
 # Admin Configuration
 ADMIN_IDS = [123456789, 987654321]  # Replace with admin user IDs (comma-separated list)
 
-# Support Username
+# Support Username (can be changed by admin via bot command)
 SUPPORT_USERNAME = "@fybadmins"
 
-# Free User Limit
-FREE_USER_LIMIT = 20
+# Free User Limit (resets daily)
+FREE_USER_LIMIT = 10

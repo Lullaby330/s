@@ -34,6 +34,7 @@ db = mongo_client.album_bot
 
 users_collection = db.users
 broadcast_collection = db.broadcasts
+settings_collection = db.settings
 
 # Create bot client
 app = Client(
@@ -53,10 +54,18 @@ keyboard = ReplyKeyboardMarkup(
 )
 
 admin_keyboard = ReplyKeyboardMarkup(
-    [["👤 Add Premium User"], ["📢 Broadcast"], ["📊 Stats"]],
+    [["👤 Add Premium User"], ["📢 Broadcast"], ["📊 Stats"], ["⚙️ Settings"]],
     resize_keyboard=True,
     one_time_keyboard=False
 )
+
+
+async def get_support_username():
+    """Get current support username from database or config"""
+    setting = await settings_collection.find_one({"key": "support_username"})
+    if setting:
+        return setting["value"]
+    return SUPPORT_USERNAME
 
 
 async def init_user(user_id):
@@ -67,11 +76,26 @@ async def init_user(user_id):
             "user_id": user_id,
             "usage_count": 0,
             "is_premium": False,
-            "premium_expiry": None,
+            "premium_uses_remaining": 0,
+            "last_reset_date": datetime.utcnow().date(),
             "joined_at": datetime.utcnow()
         }
         await users_collection.insert_one(user_data)
         return user_data
+
+    # Check if we need to reset daily usage count
+    today = datetime.utcnow().date()
+    last_reset = user.get("last_reset_date")
+
+    if last_reset != today:
+        # Reset daily usage count
+        await users_collection.update_one(
+            {"user_id": user_id},
+            {"$set": {"usage_count": 0, "last_reset_date": today}}
+        )
+        user["usage_count"] = 0
+        user["last_reset_date"] = today
+
     return user
 
 
@@ -79,18 +103,17 @@ async def check_user_access(user_id):
     """Check if user has access (free limit or premium)"""
     user = await init_user(user_id)
 
-    # Check if premium and not expired
+    # Check if premium and has remaining uses
     if user.get("is_premium"):
-        expiry = user.get("premium_expiry")
-        if expiry:
-            if expiry > datetime.utcnow():
-                return True, "premium"
-            else:
-                # Premium expired
-                await users_collection.update_one(
-                    {"user_id": user_id},
-                    {"$set": {"is_premium": False, "premium_expiry": None}}
-                )
+        premium_uses = user.get("premium_uses_remaining", 0)
+        if premium_uses > 0:
+            return True, "premium"
+        else:
+            # Premium uses exhausted
+            await users_collection.update_one(
+                {"user_id": user_id},
+                {"$set": {"is_premium": False, "premium_uses_remaining": 0}}
+            )
 
     # Check free user limit
     if user.get("usage_count", 0) < FREE_USER_LIMIT:
@@ -101,10 +124,20 @@ async def check_user_access(user_id):
 
 async def increment_usage(user_id):
     """Increment user usage count"""
-    await users_collection.update_one(
-        {"user_id": user_id},
-        {"$inc": {"usage_count": 1}}
-    )
+    user = await init_user(user_id)
+
+    # If premium user, decrement premium uses
+    if user.get("is_premium") and user.get("premium_uses_remaining", 0) > 0:
+        await users_collection.update_one(
+            {"user_id": user_id},
+            {"$inc": {"premium_uses_remaining": -1}}
+        )
+    else:
+        # Free user, increment usage count
+        await users_collection.update_one(
+            {"user_id": user_id},
+            {"$inc": {"usage_count": 1}}
+        )
 
 
 @app.on_message(filters.command("start"))
@@ -113,25 +146,57 @@ async def start_command(client: Client, message: Message):
     user_id = message.from_user.id
     username = message.from_user.username or message.from_user.first_name
 
-    await init_user(user_id)
+    user = await init_user(user_id)
+    support_user = await get_support_username()
+
+    usage_count = user.get("usage_count", 0)
+    is_premium = user.get("is_premium", False)
+    premium_uses = user.get("premium_uses_remaining", 0)
+
+    # Determine user status text
+    if is_premium and premium_uses > 0:
+        status_text = f"""
+💎 PREMIUM USER
+You have {premium_uses} premium use(s) remaining!
+Enjoy unlimited album creation until your uses run out.
+"""
+    elif usage_count >= FREE_USER_LIMIT:
+        status_text = f"""
+⚠️ FREE LIMIT REACHED
+You've used all {FREE_USER_LIMIT} free accesses for today.
+Your free uses will reset tomorrow!
+
+Want more uses right now?
+Contact {support_user} to purchase premium access.
+"""
+    else:
+        remaining = FREE_USER_LIMIT - usage_count
+        status_text = f"""
+🆓 FREE USER
+You have {remaining} free use(s) remaining out of {FREE_USER_LIMIT}.
+Your free uses reset every day!
+
+Need more uses?
+Contact {support_user} to purchase premium access.
+"""
 
     welcome_text = f"""
 Hello {username}! 👋
 
 I'm an Album Creator Bot! 📸
 
-Forward me photos and videos, then tap "✅ Done" to create beautiful albums!
+{status_text}
 
 📌 How to use:
 1. Forward photos and/or videos to me
 2. When ready, tap "✅ Done" button
 3. I'll group them into albums automatically!
 
-✨ Features:
-• Combine multiple photos and videos
-• Automatic grouping into media albums
-• Easy-to-use interface
-• Clear queue anytime
+✨ Rules:
+• Free users get {FREE_USER_LIMIT} uses per day (resets daily)
+• Premium users can buy unlimited uses (1 to ∞)
+• Maximum 10 items per album (Telegram limit)
+• Contact {support_user} for premium access
 
 Send me your media now! 🚀
 """
@@ -144,7 +209,9 @@ Send me your media now! 🚀
 @app.on_message(filters.command("help"))
 async def help_command(client: Client, message: Message):
     """Help command handler"""
-    help_text = """
+    support_user = await get_support_username()
+
+    help_text = f"""
 📖 Help - Album Creator Bot
 
 How it works:
@@ -159,8 +226,11 @@ Commands:
 /source - View source code information
 /status - Check your account status
 
-Note: Maximum 10 items per album (Telegram limit)
-Free users get 20 uses before needing premium access.
+Rules:
+• Free users get {FREE_USER_LIMIT} uses per day (resets daily at midnight UTC)
+• Premium users can buy unlimited uses
+• Maximum 10 items per album (Telegram limit)
+• For premium access, contact {support_user}
 """
 
     await message.reply_text(help_text)
@@ -181,6 +251,7 @@ Features:
 • Premium access control
 • Admin broadcast system
 • MongoDB user tracking
+• Daily free uses reset
 
 Built with:
 • Python 3.x
@@ -197,26 +268,38 @@ async def status_command(client: Client, message: Message):
     """Check user status"""
     user_id = message.from_user.id
     user = await init_user(user_id)
+    support_user = await get_support_username()
 
     usage_count = user.get("usage_count", 0)
     is_premium = user.get("is_premium", False)
+    premium_uses = user.get("premium_uses_remaining", 0)
 
-    status_text = f"""
-📊 Your Account Status:
+    if is_premium and premium_uses > 0:
+        status_text = f"""
+💎 Your Account Status:
 
-Usage: {usage_count}/{FREE_USER_LIMIT} free uses
-Premium: {'✅ Active' if is_premium else '❌ Not active'}
+Type: PREMIUM
+Premium Uses Remaining: {premium_uses}
+Total Free Uses Used Today: {usage_count}/{FREE_USER_LIMIT}
+
+Note: Premium uses don't reset daily.
+"""
+    else:
+        remaining = FREE_USER_LIMIT - usage_count
+        status_text = f"""
+🆓 Your Account Status:
+
+Type: FREE
+Uses Remaining Today: {remaining}/{FREE_USER_LIMIT}
+Total Uses Used Today: {usage_count}
+
+Your free uses reset every day at midnight UTC.
 """
 
-    if is_premium:
-        expiry = user.get("premium_expiry")
-        if expiry:
-            status_text += f"Expires: {expiry.strftime('%Y-%m-%d %H:%M UTC')}"
-
-    if not is_premium and usage_count >= FREE_USER_LIMIT:
-        status_text += f"""
-⚠️ You've used all free accesses!
-Contact {SUPPORT_USERNAME} to purchase premium access.
+        if usage_count >= FREE_USER_LIMIT:
+            status_text += f"""
+⚠️ You've used all free accesses for today!
+Contact {support_user} to purchase premium access for unlimited uses.
 """
 
     await message.reply_text(status_text)
@@ -226,17 +309,23 @@ Contact {SUPPORT_USERNAME} to purchase premium access.
 async def handle_photo(client: Client, message: Message):
     """Handle photo messages"""
     user_id = message.from_user.id
+    support_user = await get_support_username()
 
     # Check access
     has_access, access_type = await check_user_access(user_id)
     if not has_access:
         await message.reply_text(
-            f"❌ You've used all {FREE_USER_LIMIT} free accesses!
+            f"❌ You've used all {FREE_USER_LIMIT} free accesses for today!
 
 "
-            f"Contact {SUPPORT_USERNAME} to purchase premium access.
+            f"Your free uses will reset tomorrow.
+
 "
-            f"Premium users get unlimited access!"
+            f"Want more uses right now?
+"
+            f"Contact {support_user} to purchase premium access.
+"
+            f"Premium users get unlimited uses!"
         )
         return
 
@@ -252,9 +341,8 @@ async def handle_photo(client: Client, message: Message):
         'file_id': photo.file_id
     })
 
-    # Increment usage only for free users
-    if access_type == "free":
-        await increment_usage(user_id)
+    # Increment usage
+    await increment_usage(user_id)
 
     queue_length = len(user_media_queues[user_id])
     await message.reply_text(
@@ -271,17 +359,23 @@ async def handle_photo(client: Client, message: Message):
 async def handle_video(client: Client, message: Message):
     """Handle video messages"""
     user_id = message.from_user.id
+    support_user = await get_support_username()
 
     # Check access
     has_access, access_type = await check_user_access(user_id)
     if not has_access:
         await message.reply_text(
-            f"❌ You've used all {FREE_USER_LIMIT} free accesses!
+            f"❌ You've used all {FREE_USER_LIMIT} free accesses for today!
 
 "
-            f"Contact {SUPPORT_USERNAME} to purchase premium access.
+            f"Your free uses will reset tomorrow.
+
 "
-            f"Premium users get unlimited access!"
+            f"Want more uses right now?
+"
+            f"Contact {support_user} to purchase premium access.
+"
+            f"Premium users get unlimited uses!"
         )
         return
 
@@ -295,9 +389,8 @@ async def handle_video(client: Client, message: Message):
         'file_id': message.video.file_id
     })
 
-    # Increment usage only for free users
-    if access_type == "free":
-        await increment_usage(user_id)
+    # Increment usage
+    await increment_usage(user_id)
 
     queue_length = len(user_media_queues[user_id])
     await message.reply_text(
@@ -398,42 +491,47 @@ async def clear_button_handler(client: Client, message: Message):
 
 @app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex("^👤 Add Premium User$"))
 async def add_premium_prompt(client: Client, message: Message):
-    """Prompt admin for user ID and duration"""
+    """Prompt admin for user ID and number of uses"""
     await message.reply_text(
-        "Please send the user ID and duration in format:
+        "Please send the user ID and number of uses in format:
 "
-        "<user_id> <duration>
+        "<user_id> <number_of_uses>
 
 "
         "Examples:
 "
-        "123456789 24h
+        "123456789 50
 "
-        "987654321 7d
+        "987654321 100
 "
-        "555555555 lifetime
+        "555555555 999999
 
 "
-        "Durations: 24h, 7d, 30d, 90d, 365d, lifetime"
+        "Number of uses: 1 to unlimited (max 999999)"
     )
 
 
-@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex(r"^\d+\s+(24h|7d|30d|90d|365d|lifetime)$"))
+@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex(r"^\d+\s+(\d+)$"))
 async def add_premium_user(client: Client, message: Message):
-    """Add premium user with specified duration"""
+    """Add premium user with specified number of uses"""
     parts = message.text.split()
     user_id = int(parts[0])
-    duration = parts[1]
+    uses = int(parts[1])
 
-    # Calculate expiry
-    if duration == "lifetime":
-        expiry = datetime(2099, 12, 31)  # Far future date
-    elif duration.endswith("h"):
-        hours = int(duration[:-1])
-        expiry = datetime.utcnow() + timedelta(hours=hours)
-    elif duration.endswith("d"):
-        days = int(duration[:-1])
-        expiry = datetime.utcnow() + timedelta(days=days)
+    # Validate uses (1 to 999999 for unlimited)
+    if uses < 1 or uses > 999999:
+        await message.reply_text(
+            f"❌ Invalid number of uses!
+
+"
+            f"Please provide a number between 1 and 999999.
+"
+            f"You entered: {uses}
+
+"
+            f"Tip: Use 999999 for unlimited access!"
+        )
+        return
 
     # Update user in database
     await users_collection.update_one(
@@ -441,16 +539,19 @@ async def add_premium_user(client: Client, message: Message):
         {
             "$set": {
                 "is_premium": True,
-                "premium_expiry": expiry
+                "premium_uses_remaining": uses
             },
             "$setOnInsert": {
                 "user_id": user_id,
                 "usage_count": 0,
+                "last_reset_date": datetime.utcnow().date(),
                 "joined_at": datetime.utcnow()
             }
         },
         upsert=True
     )
+
+    uses_display = "UNLIMITED" if uses >= 999999 else str(uses)
 
     await message.reply_text(
         f"✅ Premium access granted!
@@ -458,9 +559,9 @@ async def add_premium_user(client: Client, message: Message):
 "
         f"User ID: {user_id}
 "
-        f"Duration: {duration}
+        f"Premium Uses Added: {uses_display}
 "
-        f"Expires: {expiry.strftime('%Y-%m-%d %H:%M UTC')}"
+        f"The user can now use the bot {uses_display} time(s)."
     )
 
 
@@ -474,7 +575,7 @@ async def broadcast_prompt(client: Client, message: Message):
     )
 
 
-@app.on_message(filters.user(ADMIN_IDS) & filters.text & ~filters.regex("^(👤|📢|📊)"))
+@app.on_message(filters.user(ADMIN_IDS) & filters.text & ~filters.regex("^(👤|📢|📊|⚙️)"))
 async def execute_broadcast(client: Client, message: Message):
     """Execute broadcast to all users"""
     broadcast_text = message.text
@@ -518,6 +619,7 @@ async def show_stats(client: Client, message: Message):
     total_users = await users_collection.count_documents({})
     premium_users = await users_collection.count_documents({"is_premium": True})
     free_users = total_users - premium_users
+    support_user = await get_support_username()
 
     stats_text = f"""
 📊 Bot Statistics:
@@ -526,11 +628,68 @@ Total Users: {total_users}
 Premium Users: {premium_users}
 Free Users: {free_users}
 
-Free Limit: {FREE_USER_LIMIT} uses
-Support: {SUPPORT_USERNAME}
+Free Limit: {FREE_USER_LIMIT} uses per day (resets daily)
+Support Username: {support_user}
+
+To change support username, use ⚙️ Settings button.
 """
 
     await message.reply_text(stats_text)
+
+
+@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex("^⚙️ Settings$"))
+async def settings_menu(client: Client, message: Message):
+    """Show settings menu"""
+    support_user = await get_support_username()
+
+    settings_text = f"""
+⚙️ Bot Settings:
+
+Current Support Username: {support_user}
+
+To change the support username, send:
+/change_support @new_username
+
+Example:
+/change_support @myadmin
+"""
+
+    await message.reply_text(settings_text)
+
+
+@app.on_message(filters.user(ADMIN_IDS) & filters.text & filters.regex("^/change_support\s+@.+"))
+async def change_support_username(client: Client, message: Message):
+    """Change support username"""
+    new_username = message.text.split()[1]
+
+    # Validate username format
+    if not new_username.startswith("@"):
+        await message.reply_text(
+            "❌ Invalid username format!
+
+"
+            "Username must start with @
+"
+            "Example: /change_support @myadmin"
+        )
+        return
+
+    # Update in database
+    await settings_collection.update_one(
+        {"key": "support_username"},
+        {"$set": {"value": new_username}},
+        upsert=True
+    )
+
+    await message.reply_text(
+        f"✅ Support username updated!
+
+"
+        f"Old username has been replaced with: {new_username}
+
+"
+        f"All users will now see {new_username} when they need premium access."
+    )
 
 
 if __name__ == "__main__":
